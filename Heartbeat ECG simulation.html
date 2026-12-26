@@ -1,0 +1,350 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Heartbeat ECG simulation</title>
+<meta name="claude:search" content="An interactive simulation of the heartbeat: normal, bundle branch blocks, all degrees of heart block, WPW, atrial fibrillation and flutter, ventricular tachycardia and fibrillation, and septal, anterior, lateral and inferior STEMI with its stages from minutes to weeks. Play, slow down, step or drag through the electrical signal as it crosses a cutaway heart, while ECG leads V1 and V6, all 12 leads, any leads the viewer picks, or the lateral, septal, inferior or anterior leads draw their traces in time. Deep wine background, blue for depolarisation, yellow for repolarisation. Also known as a cardiac conduction or PQRST animation.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#3b0f1d;--deep:#2a0913;--ink:#fff1ec;--soft:#e9bdb9;--dep:#3fd2f7;--rep:#ffd544}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,p{margin:0}
+.band{padding:clamp(16px,2.6vw,32px) max(4vw,16px)}.in{max-width:1180px;margin:auto}
+button{font:600 16px Figtree,system-ui,sans-serif;color:var(--ink);background:#5a1c2f;border:0;border-radius:10px;min-height:44px;padding:0 14px;cursor:pointer}
+button:hover{background:#6d2439}:focus-visible{outline:3px solid var(--rep);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+h1{font-size:clamp(28px,4vw,40px);line-height:1.05}
+#conds{display:grid;grid-template-columns:auto auto;justify-content:start;gap:8px 36px;margin-top:12px}#conds div{display:flex;flex-wrap:wrap;gap:6px}#conds span{flex:0 0 100%;color:var(--soft);font-size:14px;line-height:1.2}#conds button{font-size:15px;padding:0 12px}#conds button[aria-pressed=true]{background:var(--dep);color:#06222e}
+#csel{display:none;width:100%;margin-top:12px}#vid{color:var(--dep)}#stg{background:var(--deep);border-radius:12px;padding:12px 14px;margin-top:10px}#stg label{display:flex;gap:9px;align-items:center;min-height:44px}#stg input{width:20px;height:20px;flex:none;accent-color:var(--dep)}#stg summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--dep);font-weight:600}.tl{display:grid;grid-template-columns:84px minmax(0,1fr);gap:18px;align-items:center;margin:8px 0}.tl table{border-collapse:collapse;width:100%;font-size:15px}.tl th,.tl td{text-align:start;padding:4px 8px;border-bottom:1px solid #5a1c2f}.tl th{color:var(--soft);font-weight:600}.tl .now td{background:var(--dep);color:#06222e;font-weight:600}@media(max-width:600px){.tl{grid-template-columns:minmax(0,1fr)}.tl svg{display:none}.tl th,.tl td{padding:4px 5px;font-size:14px}}
+#stg div[role]{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:6px;margin:8px 0}#stg button{font-size:15px;line-height:1.2;padding:7px 8px}#stg small{display:block;font-weight:400;font-size:13px}#stg button[aria-pressed=true]{background:var(--dep);color:#06222e}
+#sum{margin-top:10px;max-width:96ch;min-height:4.5em}
+@media(max-width:800px){#conds{display:none}#csel{display:block}}@media(max-width:600px){#sum{min-height:0}}
+.sim{display:grid;grid-template-columns:minmax(0,1fr);gap:14px 28px;margin-top:12px}
+#heart{width:100%;display:block;max-height:78vh}
+#heart text{font:600 17px Figtree,sans-serif;fill:#fff;text-anchor:middle;paint-order:stroke;stroke:#2a0913;stroke-width:5px;stroke-linejoin:round}
+.paper{background:#fff6f3;border-radius:12px;padding:6px;color:#2a0913}.paper svg{display:block;width:100%;height:290px}
+.view{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}.view button{font-size:15px;padding:0 11px}.view button[aria-pressed=true]{background:var(--ink);color:#2a0913}
+#pk{background:var(--deep);border-radius:12px;padding:10px 12px;margin-bottom:8px}#pk p{font-size:15px;color:var(--soft)}#pk div{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:6px}#pk button{padding:0 4px;color:#2a0913;opacity:.62}#pk button[aria-pressed=true]{opacity:1;outline:3px solid var(--dep);outline-offset:1px}#pk button:disabled{opacity:.25;cursor:default}#li{white-space:pre-line}
+.paper{overflow-x:auto}.all .paper{padding:4px}.all .paper svg{height:440px;min-width:500px}#li{background:var(--deep);border-radius:10px;padding:10px 12px;margin-top:10px}.cell{cursor:pointer}.cell:focus{outline:none}.cell:focus-visible .fr{stroke:#d3203f;stroke-width:4}
+.say{min-height:168px}.say h2{font-size:25px;line-height:1.15}.say p{margin-top:6px}
+.leads{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;margin-top:8px}.leads b{color:var(--soft)}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#play{background:var(--ink);color:#2a0913;min-width:92px}
+input[type=range]{width:100%;height:44px;accent-color:var(--dep);margin:0}
+select{font:600 16px Figtree,sans-serif;min-height:44px;border-radius:10px;border:0;background:#5a1c2f;color:var(--ink);padding:0 8px}
+.ctl label{display:flex;gap:7px;align-items:center;min-height:44px}.ctl input[type=checkbox]{width:20px;height:20px;accent-color:var(--dep)}
+#clock{margin-inline-start:auto;font-variant-numeric:tabular-nums;color:var(--soft)}
+#steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:6px;margin-top:14px}
+#steps button{font-size:14px;line-height:1.2;padding:8px;min-height:52px}#steps button[aria-current=true]{background:var(--ink);color:#2a0913}
+@media(min-width:660px){.sim{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.pic{align-self:center}.sim.all{grid-template-columns:minmax(0,2fr) minmax(0,3fr)}}
+</style>
+<main class="band"><div class="in">
+<h1>The heartbeat on an ECG</h1>
+<div id="conds" role="group" aria-label="Condition"></div><select id="csel" aria-label="Condition"></select><p id="sum"><b id="cn"></b><span id="cs"></span> <a id="vid" href="https://www.youtube.com/watch?v=t_ELIi0jMmI" target="_blank" rel="noopener" hidden>Video: ECG Interpretation, STEMI (YouTube)</a></p>
+<div id="stg" hidden><b>How it changes over time, without treatment</b><div role="group" aria-label="Stage of the heart attack"></div><p id="sgt"></p><label id="eql"><input id="eq" type="checkbox">Show an early Q wave (a common, often temporary variant in the first hour)</label>
+<details id="tm"><summary>Timing table: when each change starts and settles</summary><div class="tl"><svg viewBox="0 0 100 118" role="img" aria-label="Cross-section of a coronary artery blocked by a clot on a fatty plaque"><circle cx="50" cy="50" r="48" fill="#d8434b"/><circle cx="50" cy="50" r="38" fill="#f0b9a8"/><circle cx="50" cy="50" r="33" fill="#7a1420"/><path d="M61 19A33 33 0 0 1 61 81Q42 66 45 50Q42 34 61 19Z" fill="#f2cf63"/><path d="M61 19Q42 34 45 50Q42 66 61 81A33 33 0 1 1 61 19Z" fill="#4a0b16"/><path d="M24 40q8-6 14 1M22 56q9 6 17-1M32 70q6-6 12-2" stroke="#8d2a38" stroke-width="3" fill="none" stroke-linecap="round"/><text x="50" y="114" text-anchor="middle" fill="#fff1ec" style="font:600 12px Figtree,sans-serif">Blocked artery</text></svg>
+<table><thead><tr><th>ECG change</th><th>Starts</th><th>Settles</th></tr></thead><tbody id="tb"></tbody></table></div><p class="note">Timings follow the lesson linked above. They vary, and treatment changes them.</p></details></div>
+<div class="sim"><div class="pic"><svg id="heart" viewBox="-270 -300 540 608" role="img" aria-label="Cutaway heart showing the electrical signal spreading"></svg></div>
+<div><div class="view" role="group" aria-label="Leads shown"><button data-v="pair" aria-pressed="true">V1 and V6</button><button data-v="all">12 leads</button><button data-v="pick">Choose leads</button><button data-v="Lateral">All lateral</button><button data-v="Septal">All septal</button><button data-v="Inferior">All inferior</button><button data-v="Anterior">All anterior</button></div><div id="pk" hidden><p>Tap the leads to compare, up to 6.</p><div role="group" aria-label="Leads to compare"></div></div><div class="paper"><svg id="ecg" role="img" aria-label="ECG traces"></svg></div>
+<input id="scrub" type="range" min="0" max="1000" value="0" aria-label="Position in the heartbeat">
+<div class="ctl"><button id="play">Pause</button><button id="prev">Back</button><button id="next">Next step</button>
+<select id="speed" aria-label="Speed"><option value=".5">½× speed</option><option value="1" selected>1× speed</option><option value="2">2× speed</option></select>
+<label><input id="names" type="checkbox" checked>Labels</label><label id="cmpl"><input id="cmp" type="checkbox" checked>Normal (dashed)</label><span id="clock"></span></div>
+<p id="li" hidden></p><div class="say"><h2 id="t" style="margin-top:10px"></h2><p id="d"></p><div class="leads"><b>V1</b><span id="a"></span><b>V6</b><span id="b"></span></div></div></div></div>
+<nav id="steps" aria-label="Steps of the heartbeat"></nav></div></main>
+<style>
+.rule{background:var(--deep)}.rule h2{font-size:28px;line-height:1.1}
+#rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:20px;margin-top:18px}
+#rules svg{width:100%;display:block}.rule p{max-width:68ch;margin-top:8px}.note{color:var(--soft);font-size:15px}
+</style>
+<section class="band rule"><div class="in"><h2>Why a normal beat points up in V6 and down in V1</h2>
+<p>An electrode draws up or down depending on which wave is moving and whether it comes towards it or goes away.</p>
+<div id="rules"></div>
+<p style="margin-top:20px">Recovery is the opposite electrical change, and in the left ventricle it also runs the opposite way, from the outer surface inwards. The two reversals cancel, so the T wave points the same way as the main part of the QRS. That match is called concordance. When the ventricles depolarise by an abnormal route, as in bundle branch block, recovery tends to follow the same route and the T wave points the opposite way: discordance.</p>
+<p class="note">Simplified for teaching. Time is stretched so the fast steps can be followed; the clock shows approximate real time. Each condition shows one typical pattern, and real traces vary. V1's normal T wave is drawn inverted, but an upright T wave in V1 can also be normal. Electrode positions round the heart are schematic: on a real chest, V1 to V6 wrap from the front round to the left side. The 12-lead traces are modelled, not recorded, and show the same moment in every lead; a printed ECG moves on in time from column to column. Diagnosis needs a real 12-lead ECG and a clinician. The normal sequence follows an Acadoodle lesson; the drawing is original.</p></div></section>
+<script>{
+const $=i=>document.getElementById(i),cl=x=>Math.max(0,Math.min(1,x)),ez=x=>x*x*(3-2*x);
+
+const g=(t,m,s,s2=s)=>Math.exp(-(((t-m)/(t<m?s:s2))**2)/2),sum=(l,f)=>l.reduce((a,x)=>a+f(x),0),P=(t,o=0)=>.13*g(t,65+o,17);
+const q1=t=>.32*g(t,190,4.5)-1.15*g(t,224,10)-.24*g(t,465,45,30),q6=t=>-.2*g(t,189,4.5)+1.2*g(t,224,10)+.32*g(t,465,45,30);
+// broad beat that starts on the right side; t counted from its onset
+const w1=(t,k=1)=>-1*g(t,72,24)+.3*g(t,300*k,42*k,30*k),w6=(t,k=1)=>.75*g(t,55,17)+.6*g(t,100,17)-.28*g(t,300*k,42*k,30*k);
+const FL='Flat',fire=['Sinus node fires',0,20,1.6,'The beat starts in the sinoatrial (SA) node, high in the right atrium.',FL,FL],
+atr=['Atria depolarise',20,110,2.8,'The wave spreads across the right atrium, then the left.','Small P wave','Small P wave','a'],
+avp=['Pause at the AV node',110,150,2.2,'The fibrous ring blocks the signal everywhere except the AV node, which delays it so the ventricles can fill.','Flat: PR segment','Flat: PR segment'],
+bun=['Down the bundles',150,180,2.4,'The signal runs down the bundle of His, along both bundle branches and into the Purkinje fibres.','Still flat: too little tissue to register','Still flat: too little tissue to register'],
+sep=['Septum, left to right',180,196,3,'The septum depolarises first, from its left side to its right.','Towards it: small upward r','Away from it: small downward q','s'],
+ven=['Ventricles depolarise',196,260,4,'Both ventricles depolarise from the inside out. The left has far more muscle, so it dominates the signal.','Away from it: deep S wave','Towards it: tall R wave','o'],
+pla=['Plateau',260,340,1.8,'All the ventricular muscle is depolarised, so no wave is moving.','Flat: ST segment','Flat: ST segment'],
+rep=['Ventricles repolarise',340,550,4.2,'Recovery sweeps from the outer surface back in towards the chambers.','Recovery towards it: inverted T wave','Recovery away from it: upright T wave','i'],
+rst=(a,b=800)=>['Rest',a,b,1.8,'The muscle is ready again, and waits for the next signal from the SA node.','Flat baseline','Flat baseline'];
+const mv=(x,d)=>[x[0],x[1]+d,x[2]+d,...x.slice(3)];
+// beat timings in ms. h: His; L,R: bundles conduct; sp: septum [side,a,b]; rv, lv: inside-out fill; foc: spreading front [x,y,a,b,r]; re: recovery [a,b]; rc: recovery spreads from [x,y]
+const NB=(d=0)=>({s:146+d,h:146+d,L:1,R:1,sp:['L',180+d,196+d],rv:[196+d,250+d],lv:[196+d,260+d],re:[340+d,540+d]});
+const WB=(o,x,y,k=1)=>({s:o,foc:[x,y,o,o+150,300],re:[o+200*k,o+400*k],rc:[x,y]});
+const AFq=[0,460,1180,1680],CHv=[430,1930],CHp=[0,600,1200,1800,2400],VTv=[60,420,780,1140],VTp=[180,900];
+const CO={
+normal:{n:'Normal',dur:800,at:[0],b:[NB()],v1:t=>P(t)+q1(t),v6:t=>P(t)+q6(t),sum:'The signal takes its usual route, so the QRS is narrow and the T wave points the same way as the QRS in V1 and V6. In V2 and V3 an upright T wave after a mostly downward QRS is also normal.',S:[fire,atr,avp,bun,sep,ven,pla,rep,rst(550)]},
+rbbb:{n:'Right bundle branch block',dur:800,at:[0],b:[{s:146,h:146,L:1,R:0,sp:['L',180,196],lv:[196,250],foc:[0,95,225,310,240],re:[380,590]}],x:[-10,25,'Block'],
+v1:t=>P(t)+.32*g(t,190,5)-.55*g(t,218,9)+.85*g(t,272,14)-.27*g(t,505,45,30),v6:t=>P(t)-.18*g(t,189,4.5)+1.05*g(t,220,10)-.42*g(t,275,17)+.3*g(t,505,45,30),
+sum:'The right bundle does not conduct, so the right ventricle is activated late, by slow spread from the left. Look for a wide QRS with rSR′ in V1 and a slurred S in V6.',
+S:[fire,atr,avp,['Down the left bundle only',150,180,2.6,'The signal stops in the right bundle. The left bundle works normally.','Still flat','Still flat'],sep,['Left ventricle depolarises',196,245,3.4,'The left ventricle depolarises on time, through its own bundle.','Away from it: S wave','Towards it: R wave','o'],['Right ventricle, late',245,315,4,'The wave now crosses slowly, from muscle cell to muscle cell, into the right ventricle. Nothing on the left cancels it.','Towards it: second upward wave, R′','Away from it: wide, slurred S wave','r'],['Plateau',315,380,1.6,'All the ventricular muscle is depolarised.','Close to flat','Close to flat'],['Ventricles repolarise',380,600,4,'The right side was last to depolarise, which alters its recovery.','Inverted T wave, opposite to R′','Upright T wave, opposite to the final S'],rst(600)]},
+lbbb:{n:'Left bundle branch block',dur:800,at:[0],b:[{s:146,h:146,L:0,R:1,sp:['R',180,215],rv:[186,230],foc:[8,70,205,330,250],re:[400,630],rc:[-10,60]}],x:[18,20,'Block'],
+v1:t=>P(t)+w1(t-180),v6:t=>P(t)+w6(t-180),
+sum:'The left bundle does not conduct, so the large left ventricle is activated late, from the right. Look for a wide QRS, a deep S in V1, a broad notched R with no q in V6, and T waves opposite to the QRS.',
+S:[fire,atr,avp,['Down the right bundle only',150,180,2.6,'The signal stops in the left bundle. The right bundle works normally.','Still flat','Still flat'],['Septum, right to left',180,215,3.2,'The septum depolarises backwards, from right to left.','Away from it: the normal r is lost or tiny','Towards it: the normal q disappears','S'],['Left ventricle, late',215,335,4.6,'The wave crosses the left ventricle slowly, from muscle cell to muscle cell.','Away from it: deep, wide S wave','Towards it: broad, notched R wave','l'],['Plateau',335,400,1.6,'All the ventricular muscle is depolarised.','Close to flat','Close to flat'],['Ventricles repolarise',400,640,4.2,'Recovery now follows the same route as the wave, right to left, so the T wave is discordant.','Recovery away from it: upright T wave','Recovery towards it: inverted T wave','l'],rst(640)]},
+av1:{n:'First-degree block',dur:900,at:[0],b:[NB(140)],avs:1,v1:t=>P(t)+q1(t-140),v6:t=>P(t)+q6(t-140),
+sum:'Every beat gets through, but it is held up at the AV node. Look for a PR interval over 200 ms, here about 300 ms, with a normal QRS.',
+S:[fire,atr,['Long delay at the AV node',110,290,5,'The signal is held here much longer than normal, but it does get through.','Flat: long PR segment','Flat: long PR segment'],...[bun,sep,ven,pla,rep].map(x=>mv(x,140)),rst(690,900)]},
+wen:{n:'Second-degree block, Mobitz I (Wenckebach)',dur:3200,at:[0,800,1600,2400],b:[NB(),NB(880),NB(1720)],avd:[0,80,120,null],x:[-32,-90],xw:[2520,3150],pr:[[20,180,'160'],[820,1060,'240'],[1620,1900,'280']],dr:2465,
+v1:t=>sum([0,800,1600,2400],o=>P(t,o))+sum([0,880,1720],o=>q1(t-o)),v6:t=>sum([0,800,1600,2400],o=>P(t,o))+sum([0,880,1720],o=>q6(t-o)),
+sum:'The AV node tires a little more with each beat, until one signal fails to pass. Then it recovers and the cycle starts again. Look for a PR interval that gets longer and longer, then a P wave with no QRS.',
+S:[['First beat',0,800,5,'After a rest, the AV node conducts normally.','PR about 160 ms','PR about 160 ms'],['A longer PR',800,1600,5,'The AV node has not fully recovered, so it holds the signal longer.','PR about 240 ms','PR about 240 ms'],['Longer still',1600,2400,5,'The delay grows again.','PR about 280 ms','PR about 280 ms'],['Dropped beat',2400,3200,5,'This time the signal dies out in the AV node. The ventricles are not activated, which gives the node time to recover.','P wave, no QRS','P wave, no QRS']]},
+mob:{n:'Second-degree block, Mobitz II',dur:3200,at:[0,800,1600,2400],b:[NB(),NB(800),NB(1600),{s:2546,h:2546,re:[3120,3190],drop:1}],avd:[0,0,0,0],x:[5,-40],xw:[2560,3150],pr:[[20,180,'160'],[820,980,'160'],[1620,1780,'160']],dr:2465,
+v1:t=>sum([0,800,1600,2400],o=>P(t,o))+sum([0,800,1600],o=>q1(t-o)),v6:t=>sum([0,800,1600,2400],o=>P(t,o))+sum([0,800,1600],o=>q6(t-o)),
+sum:'A beat is dropped without warning. The fault is usually below the AV node, in the bundle of His or the bundle branches. Look for a constant PR interval, then a P wave with no QRS. It can progress suddenly to complete heart block, so it needs urgent medical assessment.',
+S:[['First beat',0,800,4.5,'The signal passes with a steady delay. The QRS is drawn narrow here, but it is often wide because the bundles are diseased.','PR about 160 ms','PR about 160 ms'],['Same PR',800,1600,4.5,'The PR interval does not change.','PR still 160 ms','PR still 160 ms'],['Same PR again',1600,2400,4.5,'There is still no warning.','PR still 160 ms','PR still 160 ms'],['Sudden dropped beat',2400,3200,5,'The signal gets through the AV node but stops just below it.','P wave, no QRS','P wave, no QRS']]},
+chb:{n:'Complete heart block',dur:3000,at:CHp,b:CHv.map(o=>WB(o,-10,30)),x:[4,-52,'Block'],nav:1,
+v1:t=>sum(CHp,o=>P(t,o))+sum(CHv,o=>w1(t-o)),v6:t=>sum(CHp,o=>P(t,o))+sum(CHv,o=>w6(t-o)),
+sum:'No atrial signal reaches the ventricles. The atria beat at their own rate (here 100 a minute), while a slow backup pacemaker drives the ventricles (here 40). Look for P waves with no link to the QRS. This needs urgent medical care.',
+S:[['Atria depolarise',0,130,2.6,'The SA node fires and the atria depolarise normally.','P wave','P wave','a'],['Signal stops',130,430,2.8,'Nothing passes the block, so no QRS follows this P wave.',FL,FL],['Escape beat',430,600,4,'A backup pacemaker below the block fires by itself. In this example it sits on the right side of the septum.','Mostly away from it: wide, downward QRS','Towards it: wide, upward QRS','l'],['P wave hidden in the T',600,900,2.8,'The atria carry on regardless. This P wave lands on the recovering ventricles.','P merges with the T wave','P merges with the T wave'],['Another blocked P',900,1500,3,'Another P wave arrives, and again nothing follows it.','P wave, no QRS','P wave, no QRS'],['No link between them',1500,1930,2.8,'This P happens to fall just before the next QRS, which is only a coincidence.','P wave close to the QRS','P wave close to the QRS'],['Escape beat again',1930,2150,3.6,'The backup pacemaker keeps its own slow, regular time.','Wide, downward QRS','Wide, upward QRS','l'],['The pattern goes on',2150,3000,3,'P waves stay regular, QRS complexes stay regular, and the gap between them keeps changing.','Blocked P waves','Blocked P waves']]},
+wpw:{n:'WPW',dur:800,at:[0],b:[{s:98,h:146,L:1,R:1,foc:[-152,-55,100,225,330],rv:[180,225],lv:[182,232],re:[310,520],rc:[-152,-55]}],kent:1,
+v1:t=>P(t)-.26*g(t,140,17)-1*g(t,200,15)+.22*g(t,430,42,30),v6:t=>P(t)+.26*g(t,140,17)+1.05*g(t,200,15)-.2*g(t,430,42,30),
+sum:'In Wolff-Parkinson-White, an extra strand of muscle bridges the fibrous ring, here on the right side, and the signal skips the AV delay. Look for a PR under 120 ms and a slurred start to the QRS, the delta wave.',
+S:[fire,['Atria depolarise',20,100,2.8,'The wave spreads across the atria and reaches both the AV node and the extra pathway.','Small P wave','Small P wave','a'],['Early start: the delta wave',100,180,4.6,'The extra pathway has no built-in delay. Part of the right ventricle starts early and spreads slowly through muscle, while the normal signal is still held at the AV node.','Away from it: slurred downward start','Towards it: slurred upward start, the delta wave','k'],['The normal route catches up',180,240,3.6,'The bundles now activate the rest of the ventricles quickly. The QRS is a fusion of the two waves.','Rest of a wide, downward QRS','Rest of a wide, upward QRS','o'],['Plateau',240,310,1.6,'All the ventricular muscle is depolarised.','Close to flat','Close to flat'],['Ventricles repolarise',310,540,4,'The abnormal route changes recovery too, so the T wave often points away from the QRS.','Upright T wave','Inverted T wave'],rst(540)]},
+af:{n:'Atrial fibrillation',dur:2400,at:[],b:AFq.map(NB),fib:1,
+v1:t=>.05*Math.sin(t*Math.PI*2/150)+.04*Math.sin(t*Math.PI*2/109.1+1)+sum(AFq,o=>q1(t-o)),v6:t=>.018*Math.sin(t*Math.PI*2/150)+.014*Math.sin(t*Math.PI*2/109.1)+sum(AFq,o=>q6(t-o)),
+sum:'Many small waves wander around the atria, so there is no organised beat and no P wave. The AV node lets signals through at random. Look for an irregularly irregular rhythm with narrow QRS complexes.',
+S:[['Atria fibrillate',0,146,3.4,'The SA node has lost control. Disorganised waves keep the atria quivering instead of contracting.','Fine, wavy baseline, no P wave','Nearly flat, no P wave'],['A signal gets through',146,600,5.5,'The AV node passes one of the signals on. From here the route is normal, so the QRS is narrow.','Normal-shaped QRS','Normal-shaped QRS'],['An early beat',600,1060,5,'The next one gets through sooner.','Short gap before this QRS','Short gap before this QRS'],['A long gap',1060,1320,2.6,'The AV node is still recovering and blocks several signals in a row.','Fine, wavy baseline','Nearly flat'],['Next beat',1320,1820,5,'There is no way to predict when a signal will pass.','Longer gap before this QRS','Longer gap before this QRS'],['Irregular again',1820,2400,5,'The spacing is different every time: irregularly irregular.','Uneven spacing','Uneven spacing']]},
+fl:{n:'Atrial flutter',dur:2400,at:[],b:[200,1000,1800].map(NB),flu:1,
+v1:t=>.2*fw(t)+sum([200,1000,1800],o=>q1(t-o)),v6:t=>-.11*fw(t)+sum([200,1000,1800],o=>q6(t-o)),
+sum:'One wave runs round and round a circuit in the right atrium, here 300 times a minute. The AV node lets only some of the loops through, here one in four, giving 75 beats a minute. Look for regular flutter waves. The classic sawtooth is clearest in leads II, III and aVF, so choose All inferior to see it.',
+S:[['A circuit in the right atrium',0,346,6,'The wave climbs the septum, comes down the outer wall and crosses the floor of the atrium, again and again. The left atrium follows each lap.','Small, regular upward flutter waves','Small, regular downward flutter waves'],['One lap gets through',346,800,6,'The AV node passes one signal on. The ventricles are activated by the normal route, so the QRS is narrow.','Normal-shaped QRS','Normal-shaped QRS'],['The next laps are blocked',800,1146,5,'The AV node is still recovering, which protects the ventricles from the full atrial rate.','Flutter waves only','Flutter waves only'],['A regular pattern',1146,2400,9,'With a fixed 4 to 1 ratio, the beats are evenly spaced. At 2 to 1 the ventricles would beat about 150 times a minute.','Even spacing between QRS','Even spacing between QRS']]},
+vt:{n:'Ventricular tachycardia',dur:1440,at:VTp,b:VTv.map(o=>WB(o,-18,-38,.8)),v1:t=>sum(VTp,o=>P(t,o)*.6)+sum([-300,...VTv],o=>w1(t-o,.8)),v6:t=>sum(VTp,o=>P(t,o)*.6)+sum([-300,...VTv],o=>w6(t-o,.8)),
+sum:'A site in the ventricles takes over and fires fast, here about 167 times a minute. The wave spreads slowly through muscle instead of the bundles, so every QRS is wide. This is a medical emergency.',
+S:[['A ventricular site fires',0,60,2,'The beat starts in the ventricle itself, here near the outflow of the right ventricle.','End of the last T wave','End of the last T wave'],['Slow spread',60,220,4.4,'The wave crosses the ventricles through ordinary muscle.','Away from it: wide, downward QRS','Towards it: wide, upward QRS','l'],['Barely time to recover',220,420,3.4,'Recovery is hardly finished before the site fires again, so the heart has little time to fill.','T wave opposite to the QRS','T wave opposite to the QRS'],['And again',420,780,4,'Each beat looks alike because each takes the same route.','Same wide shape','Same wide shape'],['The atria keep their own time',780,1140,4,'In this example the SA node still fires at its normal rate, unlinked to the ventricles. Its P waves are usually buried.','P waves hard to see','P waves hard to see'],['Still going',1140,1440,3.4,'The run continues at the same fast rate.','Same wide shape','Same wide shape']]},
+vf:{n:'Ventricular fibrillation',dur:2400,at:[],b:[],vfib:1,v1:t=>vw(t,[[10,.2,0],[13,.24,1.3],[16,.13,2.1],[7,.13,4]],0),v6:t=>vw(t,[[11,.2,2],[13,.2,.4],[17,.14,1],[6,.14,3]],1.5),
+sum:'Many disorganised waves cross the ventricles at once, so they quiver and pump no blood. Look for a chaotic trace with no P waves, QRS complexes or T waves. This is cardiac arrest: call emergency services, start CPR and use a defibrillator as soon as one is available.',
+S:[['Chaos in the ventricles',0,800,5,'Waves start, collide and break up all over the ventricular muscle.','Irregular waves of changing size','Irregular waves of changing size'],['No QRS anywhere',800,1600,5,'With no single wave to follow, neither lead can draw a recognisable beat.','No P, QRS or T','No P, QRS or T'],['No pumping',1600,2400,5,'The muscle cannot contract together, so there is no pulse. A defibrillator shock aims to stop all the waves at once so that a normal rhythm can restart.','Still chaotic','Still chaotic']]},
+sept:{n:'Septal ischaemia (STEMI)',dur:800,at:[0],b:[NB()],inj:2,vw:'Septal',v1:t=>P(t)+.12*g(t,190,4.5)-.95*g(t,224,10)+.32*pl(t)+.16*g(t,450,45,32),v6:t=>P(t)-.05*g(t,189,4.5)+1.2*g(t,224,10)+.32*g(t,465,45,30)-.05*pl(t),
+sum:'A blocked artery, usually the left anterior descending or one of its septal branches, is starving the full thickness of the septum, the dark patch. Look for ST elevation in V1 and V2, while V6 changes little. This is a medical emergency.',
+S:[fire,atr,avp,bun,['Weakened septal wave',180,196,3.4,'The septum still leads, but injured muscle adds less to the signal. If it dies, this first wave can be lost completely.','Smaller r than normal; if lost, a QS wave','Smaller q than normal','s'],ven,['Raised ST segment',260,340,4.8,'This should be the quiet phase. Injured cells hold a different charge from their healthy neighbours, so current keeps flowing. V1 faces the septum, so it shows the shift best.','Facing the injury: ST elevation','Not facing it: little or no change','r'],['Ventricles repolarise',340,550,4.4,'The raised ST runs into an upright T wave in V1. Milder ischaemia, limited to the inner layer, usually shows ST depression or T wave changes instead, and those do not locate the problem reliably.','ST and T merge into a dome','Upright T wave'],rst(550)]},
+ant:{n:'Anterior STEMI',dur:800,at:[0],b:[NB()],inj:4,vw:'Anterior',v1:t=>P(t)+q1(t)+.03*pl(t),v6:t=>P(t)+q6(t),
+sum:'A blockage in the left anterior descending artery is injuring the full thickness of the front wall. Look for ST elevation in V3 and V4. It often spreads to neighbouring chest leads, and the inferior leads may dip slightly. This is a medical emergency.',
+S:[fire,atr,avp,bun,sep,ven,['Raised ST segment',260,340,4.8,'This should be the quiet phase. Injured cells hold a different charge from their healthy neighbours, so current keeps flowing. V3 and V4 sit over the front wall, so they show the shift best.','Little or no change','Little or no change'],['Ventricles repolarise',340,550,4.2,'In V3 and V4 the raised ST runs straight into the T wave.','Inverted T wave','Upright T wave'],rst(550)]},
+inf:{n:'Inferior STEMI',dur:800,at:[0],b:[NB()],inj:3,vw:'Inferior',v1:t=>P(t)+q1(t)-.1*pl(t),v6:t=>P(t)+q6(t),
+sum:'A blocked artery, usually the right coronary, is injuring the full thickness of the underside of the heart. Look for ST elevation in II, III and aVF, with ST depression in I and aVL, and here in V1 to V3 too, which can mean that the back wall is also involved. The right ventricle can be involved too, which is why right-sided leads such as V4R are recorded. This is a medical emergency.',
+S:[fire,atr,avp,bun,sep,ven,['Raised ST segment',260,340,4.8,'Current from the injured muscle points down towards the inferior leads. It is drawn higher in III than in II, which favours a right coronary blockage. aVL looks from almost the opposite side, so its ST segment dips: a reciprocal change.','Facing away: slight ST depression','Little or no change','n'],['Ventricles repolarise',340,550,4.2,'In the inferior leads the raised ST runs straight into the T wave.','Inverted T wave','Upright T wave'],rst(550)]},
+stemi:{n:'Lateral STEMI',dur:800,at:[0],b:[NB()],inj:1,vw:'Lateral',v1:t=>P(t)+q1(t)-.12*pl(t),v6:t=>P(t)+q6(t)+.36*pl(t)+.12*g(t,450,45,32),
+sum:'A blocked coronary artery is injuring the full thickness of the left ventricle’s side wall, the dark patch. The route is normal at first, but the ST segment lifts in the leads facing the injury. This is a medical emergency.',
+S:[fire,atr,avp,bun,sep,ven,['Raised ST segment',260,340,4.6,'This should be the quiet phase. Injured cells hold a different charge from their healthy neighbours, so current keeps flowing and shifts the trace.','Facing away: slight ST depression','Facing the injury: ST elevation','j'],['Ventricles repolarise',340,550,4.2,'The raised ST runs straight into the T wave.','Inverted T wave','ST and T merge into a dome'],rst(550)]}};
+function pl(t){return 1/(1+Math.exp(-(t-243)/5))/(1+Math.exp((t-485)/18))}
+const TAU=Math.PI*2;
+function fw(t){const p=(t/200)%1;return p<.35?Math.sin(p/.35*Math.PI/2)**2:Math.cos((p-.35)/.65*Math.PI/2)**2}
+function vw(t,l,h){const x=t/2400*TAU;return(.75+.35*Math.sin(x*2+h))*l.reduce((a,[n,k,f])=>a+k*Math.sin(n*x+f+.8*Math.sin(3*x+f)),0)}
+
+// 12-lead model. Each row is one wave: centre, width, width after, then size in mV for I, II, V2, V3, V4, V5. III, aVR, aVL and aVF follow from I and II.
+const BL=['I','II','V2','V3','V4','V5'];
+const PR=[[65,17,17,.08,.15,.1,.08,.08,.1]],
+QR=[[190,4.5,4.5,-.07,-.08,.4,0,0,-.1],[199,8,8,0,0,0,.65,0,0],[208,7,7,.2,.25,.15,0,1,.5],[224,10,10,.7,.95,-1.5,-.9,.1,.9],[241,7,7,-.08,-.1,0,-.1,-.5,-.2],[465,45,30,.2,.32,.3,.4,.42,.38]],
+RB=[[190,5,5,-.07,-.08,.4,0,0,-.1],[199,8,8,0,0,0,.6,0,0],[208,7,7,.2,.25,.1,0,.9,.5],[221,10,10,.55,.85,-1,-.6,.1,.75],[273,15,15,-.35,-.25,.75,.3,-.15,-.35],[505,45,30,.2,.28,-.2,.1,.3,.35]],
+LB=k=>[[18,8,8,.02,.02,.12,.12,.1,.02],[55,17,17,.5,.35,-.1,-.05,.05,.35],[74,23,23,0,0,-1.45,-1.25,-.5,.05],[100,17,17,.55,.35,0,0,.1,.4],[300*k,42*k,30*k,-.2,-.12,.45,.45,.2,-.1]],
+VR=[[55,17,17,.2,.7,.05,.1,.35,.5],[74,23,23,0,.15,-1.3,-.7,-.05,.1],[100,17,17,.14,.6,0,.1,.3,.45],[240,34,24,-.09,-.35,.4,.3,.05,-.18]],
+WP=[[140,17,17,.22,.1,-.1,.08,.2,.26],[200,15,15,.9,.6,-1.2,-.3,.8,1.1],[430,42,30,-.15,-.08,.25,.15,-.1,-.18]],
+SQ=[[190,4.5,4.5,-.02,-.05,.15,0,0,-.03],...QR.slice(1,5),[455,45,31,.2,.32,.42,.42,.42,.38]];
+const PO={normal:[0],rbbb:[0],lbbb:[0],wpw:[0],av1:[0],wen:[0,800,1600,2400],mob:[0,800,1600,2400],chb:CHp,vt:VTp,sept:[0],stemi:[0],ant:[0],inf:[0]};
+const QO={normal:[QR,0],rbbb:[RB,0],lbbb:[LB(1),180],wpw:[WP,0],av1:[QR,140],wen:[QR,0,880,1720],mob:[QR,0,800,1600],chb:[LB(1),...CHv],af:[QR,...AFq],fl:[QR,200,1000,1800],vt:[VR,-300,...VTv],sept:[SQ,0],stemi:[QR,0],ant:[QR,0],inf:[QR,0]};
+const EX={ant:(t,j)=>pl(t)*[.04,-.05,.14,.4,.34,.08][j],inf:(t,j)=>pl(t)*[-.14,.24,-.18,-.15,0,0][j]+g(t,455,42,32)*[-.2,.28,-.35,-.42,0,0][j],stemi:(t,j)=>pl(t)*[.22,-.04,-.08,0,.08,.3][j],sept:(t,j)=>pl(t)*[0,0,.4,.1,0,-.03][j],
+af:(t,j)=>[.3,.7,.7,.4,.3,.3][j]*(.05*Math.sin(t*TAU/150+j)+.04*Math.sin(t*TAU/109.1+1)),fl:(t,j)=>[-.02,-.3,.1,.03,-.04,-.08][j]*fw(t),
+vf:(t,j)=>vw(t,[[10+j%3,.2,j],[13,.22,j*1.7],[16+j%2,.13,2.1+j],[7,.13,4-j]],j*.8)};
+const wv=(rows,t,j)=>rows.reduce((a,r)=>a+r[3+j]*g(t,r[0],r[1],r[2]),0);
+function bas(k,j){return t=>(PO[k]||[]).reduce((a,o)=>a+wv(PR,t-o,j)*(k=='vt'?.6:1),0)+(QO[k]||[]).slice(1).reduce((a,o)=>a+wv(QO[k][0],t-o,j),0)+(EX[k]?EX[k](t,j):0)}
+
+// STEMI stages. IJ: ST shift in mV facing (+) or opposite (-) each lead; the rest follows from it.
+const IV={sept:[.32,-.05],ant:[.03,0],stemi:[-.12,.36],inf:[-.1,0]};let stage=1;
+function ij(k,l){if(l=='V1')return IV[k][0];if(l=='V6')return IV[k][1];const e=j=>EX[k](320,j)/pl(320),j=BL.indexOf(l);if(j>=0)return e(j);const a=e(0),b=e(1);return{III:b-a,aVR:-(a+b)/2,aVL:a-b/2,aVF:b-a/2}[l]}
+let eq=false;
+const dome=t=>(1+.12*g(t,330,50))/(1+Math.exp(-(t-236)/5))/(1+Math.exp((t-418)/15));
+function LF(k,l){if(k!=K||!CO[k].inj||(stage==1&&!eq))return LF0(k,l);
+const n=LF0('normal',l),c=ij(k,l),r=c<.1?0:Math.min(1,c/.3),tn=n(465),qs=/V[123]/.test(l),lose=qs?1:.45;
+if(!stage)return t=>n(t)+c*.2*pl(t)+c*1.7*g(t,440,62,48);
+const q=t=>{let y=n(t);if(y>0&&t>178&&t<262)y*=1-lose*r;return y-(qs?.45*r*g(t,207,11):.4*r*g(t,192,8))};
+if(stage==1){const f=LF0(k,l);return t=>f(t)-n(t)+q(t)}
+// the end of the QRS is pulled up into the ST segment, so the S wave shrinks or vanishes
+if(stage==2)return t=>{let y=n(t);if(y<0&&t>(qs?178:205)&&t<262)y*=1-(qs?.95:.75)*r;return y+1.25*c*pl(t+(qs?16:11)*r)+.5*c*g(t,445,50,34)};
+if(stage==3)return t=>q(t)+1.5*c*dome(t)-(r?(tn+.16*r)*g(t,472,38,28):0);
+if(stage==4)return t=>q(t)+.55*c*dome(t)-(r?(tn+.34*r)*g(t,470,40,30):0);return q}
+const SG=[['Tall T wave','Under 5 minutes','The first sign is a tall, broad (hyperacute) T wave in the leads facing the injury. The muscle is starved of oxygen but can still be saved.'],
+['ST elevation','Under 20 minutes','The ST segment rises in the leads facing the injury and may dip in the leads opposite. Muscle starts to die at the inner surface first, so quick treatment matters most.'],
+['End of QRS changes','Hours','The raised ST pulls up the end of the QRS. The S wave shrinks or disappears, and the ST segment takes off from high on the R wave. The damage is spreading outwards through the wall.'],
+['Q wave','9 hours to 2 days','The full thickness of the wall has died. A deep, wide Q wave forms and usually stays for good. The ST segment is still raised in a dome, and its end starts to dip into an inverted T wave.'],
+['T inversion','Timing varies','The T wave is clearly inverted, and this can happen while the ST segment is still up. It usually settles over weeks.'],
+['Healed','Weeks later','The ST segment is flat and the T wave has recovered. The Q wave remains as a sign of the scar.']];
+const QX=['Q wave','The dead area makes no wave of its own. Leads facing it see through to the opposite side, where the wave is moving away, so they start with a deep, wide downward stroke. In V1 to V3 the small r is lost, which leaves a single downward QS wave.'];
+const SO=[{260:['Plateau','The ST segment can still look nearly normal at this stage.'],340:['Tall, broad T wave','Recovery is disturbed first, before the ST segment rises fully. Compare with the dashed normal T wave.']},
+{180:['Early Q wave','Within the first hour the inner layer has stopped conducting, so the leads facing it can show a Q wave. It often disappears again, so an early Q does not prove that the whole wall has died.']},
+{196:['The end of the QRS changes','Ventricular depolarisation ends high above the baseline. The S wave is swallowed by the rising ST segment.'],260:['High ST segment','The current of injury is strong, so the ST segment stays well up.'],340:['T wave on a raised ST','The T wave sits on top of the raised ST segment.']},
+{180:QX,260:['Domed ST segment','The ST segment is still raised, now curved like a dome.'],340:['T wave starts to invert','The end of the dome drops below the baseline.']},
+{180:QX,260:['ST coming down','The ST segment is settling. This usually takes from hours to 3 days.'],340:['Inverted T wave','Recovery now runs in an abnormal direction, so the T wave is upside down in the leads facing the area.']},
+{180:QX,260:['Flat ST segment','The ST segment is back to normal. If it stays raised for weeks, a bulge in the scarred wall (an aneurysm) is one possible cause.'],340:['T wave recovers','The T wave has returned to normal here, though it can stay inverted.']}];
+const TB=[['Tall T wave','under 5 minutes','hours'],['ST elevation','under 20 minutes','hours to 3 days'],['End of QRS changes','hours','hours'],['Q wave','9 hours to 2 days','usually permanent'],['T inversion','varies','weeks']];
+function stp(x){if(!D.inj||(stage==1&&!eq))return x;const o=SO[stage][x[1]];return o?[o[0],x[1],x[2],x[3],o[1],0,0,!stage||stage==5||(stage>2&&x[1]==340)?'':x[7]]:x}
+function LF0(k,l){const c=CO[k];if(l=='V1')return c.v1;if(l=='V6')return c.v6;const j=BL.indexOf(l);if(j>=0)return bas(k,j);const a=bas(k,0),b=bas(k,1);
+return{III:t=>b(t)-a(t),aVR:t=>-(a(t)+b(t))/2,aVL:t=>a(t)-b(t)/2,aVF:t=>b(t)-a(t)/2}[l]}
+const TC={Lateral:'#cfe5ff',Inferior:'#d8f3c6',Septal:'#fff0b0',Anterior:'#ffdac4','':'#fff'};
+// name: territory, view angle for limb leads (degrees clockwise from the patient's left), note
+const LI={I:['Lateral',0,'looks from the left arm, straight across at the side wall'],aVR:['',-150,'looks from the right shoulder into the chambers, so most waves are upside down. It has no wall of its own'],V1:['Septal',null,'sits to the right of the breastbone and faces the septum and right ventricle'],V4:['Anterior',null,'sits below the left nipple area, over the apex and front wall'],
+II:['Inferior',60,'looks up from the left leg, close to the heart’s normal direction of travel, so it shows P waves well'],aVL:['Lateral',-30,'looks down from the left shoulder at the high side wall'],V2:['Septal',null,'sits to the left of the breastbone and faces the septum'],V5:['Lateral',null,'sits on the left front of the chest and faces the side wall'],
+III:['Inferior',120,'looks up from below, on the right side'],aVF:['Inferior',90,'looks straight up from the feet at the underside of the heart'],V3:['Anterior',null,'sits between V2 and V4 and faces the front wall'],V6:['Lateral',null,'sits under the left armpit and faces the side wall']};
+let all=false,sel='II',pg=-1,grp='',cus=false,picked=['II','aVR'];try{const v=JSON.parse(localStorage.getItem('leads'));if(Array.isArray(v)&&v.length&&v.length<7&&v.every(l=>/^(I{1,3}|aV[RLF]|V[1-6])$/.test(l)))picked=v}catch(e){}
+const GL={Lateral:['I','aVL','V5','V6'],Septal:['V1','V2'],Inferior:['II','III','aVF'],Anterior:['V3','V4']},
+GT={Lateral:'I and aVL look at the high side wall, V5 and V6 at the lower side wall. It is usually supplied by the circumflex artery or branches of the left anterior descending (LAD). I and aVL are limb leads, worked out from electrodes on the arms and leg, so arrows show the direction they look from.',Septal:'V1 and V2 face the septum, which is mostly supplied by septal branches of the left anterior descending (LAD).',Inferior:'II, III and aVF look up at the underside of the heart. It is usually supplied by the right coronary artery, and in some people by the circumflex. These are limb leads, worked out from electrodes on the arms and leg, so arrows show the direction they look from.',Anterior:'V3 and V4 face the front wall, which is supplied by the left anterior descending (LAD). The front wall is cut away in this drawing, so the dashed outline marks where it would be.'};
+let RW=[];
+CO.normal.pr=[[20,180,'PR 160 ms']];CO.av1.pr=[[20,320,'PR 300 ms']];CO.wpw.pr=[[20,100,'PR 80 ms']];
+const GR=[['Normal and bundles',{normal:'Normal',rbbb:'RBBB',lbbb:'LBBB',wpw:'WPW'}],['AV blocks',{av1:'First-degree',wen:'Wenckebach',mob:'Mobitz II',chb:'Complete'}],['Fast rhythms',{af:'AF',fl:'Flutter',vt:'VT',vf:'VF'}],['Ischaemia',{sept:'Septal',ant:'Anterior',stemi:'Lateral',inf:'Inferior'}]];
+let K='normal',D=CO[K],S=D.S,T=1;
+const at=u=>{let i=S.findIndex(s=>u<s.u+s[3]);if(i<0)i=S.length-1;const p=cl((u-S[i].u)/S[i][3]);return{i,p,ms:S[i][1]+p*(S[i][2]-S[i][1])}};
+const VB=[[-152,25],[-122,110],[-55,185],[30,205],[95,170],[140,95],[145,0],[2,20],[14,110]];
+const O='M-165-60C-175 60-90 190 35 235C130 200 180 60 165-60Z',RV='M-147-60C-152 50-80 150-12 180C-5 120-12 20-20-60Z',LV='M28-60C22 40 28 130 50 172C90 150 125 50 118-60Z';
+const A='M-165-76C-190-190-110-225-20-205C60-235 180-205 165-76Z',RA='M-150-76C-172-175-105-207-22-190L-16-76Z',LA='M-2-76L-6-190C60-215 160-190 150-76Z';
+const an=-22,r=an*Math.PI/180,R=(x,y)=>[x*Math.cos(r)-y*Math.sin(r),x*Math.sin(r)+y*Math.cos(r)];
+const lbl=(x,y,s,o='')=>{const[a,b]=R(x,y);return s.split('|').map((l,i)=>`<text x="${a}" y="${b+i*19}" ${o}>${l}</text>`).join('')};
+const lead=(x,y,tx,ty,s,anc)=>{const[a,b]=R(x,y);return`<path d="M${a} ${b}L${tx} ${ty}" stroke="#fff" stroke-width="1.5"/>`+s.split('|').map((l,i)=>`<text x="${tx+(anc=='start'?5:-5)}" y="${ty+5+i*19}" style="text-anchor:${anc}">${l}</text>`).join('')};
+const elec=(x,y,rot,n)=>`<g transform="translate(${x} ${y}) rotate(${rot})"><rect x="-26" y="-9" width="52" height="18" rx="5" fill="#d9dde2"/><rect x="-26" y="3" width="52" height="6" rx="3" fill="#8d96a1"/><rect x="-8" y="8" width="16" height="11" rx="3" fill="#aab2bc"/></g>`;
+const V=(x,y,q)=>`M${x} ${y}q${q}`;
+$('heart').innerHTML=`<defs>
+<linearGradient id="mu" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#e57a78"/><stop offset="1" stop-color="#a82f42"/></linearGradient>
+<linearGradient id="at" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f0a096"/><stop offset="1" stop-color="#cc5a62"/></linearGradient>
+<linearGradient id="ca" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#8a2438"/><stop offset="1" stop-color="#5e1427"/></linearGradient>
+<linearGradient id="ao" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#e8645f"/><stop offset="1" stop-color="#b33443"/></linearGradient>
+<clipPath id="cw"><path clip-rule="evenodd" d="${O+RV+LV}"/></clipPath><clipPath id="cl"><path d="M-9-260H200V-60H-9Z"/></clipPath><clipPath id="cv"><path d="${A}"/></clipPath></defs>
+<g transform="rotate(${an})" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<path d="M-112-150V-262" stroke="#6f86b8" stroke-width="46" stroke-linecap="butt"/><path d="M-124-150V-262" stroke="#8fa5d2" stroke-width="10" stroke-linecap="butt"/>
+<path d="M75-150C78-215 60-230 34-250" stroke="#5f77ab" stroke-width="42" stroke-linecap="butt"/>
+<path d="M8-150C-14-215-8-262 48-262" stroke="#c9434e" stroke-width="46" stroke-linecap="butt"/><path d="M-3-160C-28-222-14-272 48-274" stroke="#e8807c" stroke-width="8" stroke-linecap="butt"/>
+<path d="${A}" fill="url(#at)"/><path d="${RA+LA}" fill="url(#ca)"/>
+<g clip-path="url(#cv)"><circle id="wa" cx="-118" cy="-165" r="0" fill="#3fd2f7"/><g id="fb">${[0,1,2,3,4,5].map(()=>`<circle fill="#3fd2f7"/>`).join('')}</g><g clip-path="url(#cl)"><circle id="fla" cx="-12" cy="-150" fill="#3fd2f7"/></g></g>
+<path d="${O}" fill="url(#mu)"/><path d="${RV+LV}" fill="url(#ca)"/>
+<g clip-path="url(#cw)" id="gw" stroke="#25b9e8" stroke-linecap="butt"><path id="ws" d="M27-10C23 50 30 130 50 172"/><path id="wsr" d="M-20-60C-12 20-5 120-12 180"/><path id="wr" d="${RV}"/><path id="wl" d="${LV}"/><circle id="wf" stroke="none" fill="#25b9e8"/></g><g id="vb" clip-path="url(#cw)">${VB.map(()=>`<circle fill="#3fd2f7"/><circle stroke="#d6f8ff" stroke-width="3"/>`).join('')}</g>
+<g clip-path="url(#cw)" id="gr" stroke="#ffd544" stroke-linecap="butt"><path id="ro" d="M-165-60C-175 60-90 190 35 235C130 200 180 60 165-60"/><path id="rs" d="M22 235C10 130 6 40 4-60" stroke-width="80" pathLength="1" stroke-dasharray="1 1"/><circle id="rf" stroke="none" fill="#ffd544"/></g>
+<clipPath id="ci"><path id="cip"/></clipPath><g clip-path="url(#cw)"><g clip-path="url(#ci)"><path id="inb" fill="#857a86"/><path id="nec" d="${LV}" stroke="#0d070c"/><path id="ner" d="${RV}" stroke="#0d070c"/></g><path id="inj" d="M175-10C120 0 112 60 92 105C110 150 150 140 190 90Z" fill="none" stroke="#f7c9dd" stroke-width="3" stroke-dasharray="2 8"/></g>
+<path d="${O+RV+LV+A+RA+LA}" stroke="#2a0913" stroke-width="2.5"/>
+<path d="M-165-68H165" stroke="#f3e2c4" stroke-width="15" stroke-linecap="butt"/>
+<path d="M-146-68H-22M30-68H117" stroke="#7a1d31" stroke-width="16" stroke-linecap="butt"/>
+<path d="M-147-66Q-110-20-88-32M-20-66Q-58-18-80-32M30-66Q52-20 71-32M117-66Q94-20 75-32" stroke="#f3e2c4" stroke-width="5"/>
+<g id="tr"></g><g id="base" stroke="#4a3b38" stroke-width="7"></g><g id="lit" stroke="#7be6ff" stroke-width="7"></g>
+<path id="kt" d="M-156-92V-46" stroke-width="10"/><circle id="sa" cx="-118" cy="-165" r="13"/><ellipse id="av" cx="-32" cy="-90" rx="15" ry="10"/><path id="flc" d="M-24-135A60 46 0 0 0-144-135A60 46 0 0 0-24-135" pathLength="1" stroke-width="13" stroke="#7be6ff"/><path id="flh" stroke="#fff" stroke-width="7"/></g>
+<g id="xt"></g><g id="ar" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"></g>
+<g id="nm">${lbl(-88,-135,'Right|atrium')+lbl(78,-140,'Left|atrium')+lbl(-88,42,'Right|ventricle')+lbl(68,34,'Left|ventricle')
++lead(-118,-165,-196,-158,'SA node','end')+lead(-32,-90,-158,78,'AV node','end')}</g>
+<g id="el"></g>`;
+// conduction paths: d, start ms, end ms
+const C=[['M-118-165C-85-140-60-120-34-92',2,70],['M-118-165C-155-130-150-96-40-90',2,75],['M-118-165C-60-200 40-198 105-160',2,75],
+['M-32-90C-14-84 2-74 4-48',146,156],['M4-48C-8-40-13-30-13-10C-8 70-6 120-14 176',156,168],['M4-48C16-40 23-30 23-10C20 50 28 130 48 168',156,168],
+['M-14 176C-80 146-136 60-142-12',168,180],['M48 168C88 142 116 60 114-18',168,180]];
+const mk=(id)=>C.map(c=>`<path d="${c[0]}" pathLength="1"/>`).join('');$('base').innerHTML=mk();$('lit').innerHTML=mk();
+const lit=[...$('lit').children],fr=[];
+[6,7].forEach(k=>{const e=$('base').children[k],L=e.getTotalLength();for(let i=1;i<13;i++){const p=e.getPointAtLength(L*i/13),q=e.getPointAtLength(L*i/13+2),l=Math.hypot(q.x-p.x,q.y-p.y),dx=(q.x-p.x)/l,dy=(q.y-p.y)/l,o=k==6?1:-1,n=k==6?9:19;fr.push([`M${p.x} ${p.y}l${o*dy*n+dx*9} ${-o*dx*n+dy*9}`,168+12*i/13])}});
+const NS='http://www.w3.org/2000/svg';fr.forEach(f=>['base','lit'].forEach(g=>{const e=document.createElementNS(NS,'path');e.setAttribute('d',f[0]);e.setAttribute('stroke-width',3);$(g).append(e);if(g=='lit')f[2]=e}));
+const arrow=(x1,y1,x2,y2)=>{const[a,b]=R(x1,y1),[c,d]=R(x2,y2),t=Math.atan2(d-b,c-a),h=k=>`${c-15*Math.cos(t+k)} ${d-15*Math.sin(t+k)}`;return`M${a} ${b}L${c} ${d}M${h(.6)}L${c} ${d}L${h(-.6)}`};
+const wall=[[116,-15,158,-10],[110,50,150,65],[92,112,126,138],[66,158,86,194]];
+const ow=wall.map(w=>arrow(...w)).join('');
+const AR={n:arrow(8,172,32,232),a:arrow(-75,-172,70,-178),s:arrow(36,85,-34,85),S:arrow(-36,85,40,85),o:ow,i:wall.map(w=>arrow(w[2],w[3],w[0],w[1])).join(''),r:arrow(0,120,-105,95),l:arrow(0,75,142,68),k:arrow(-150,-20,-88,150),j:arrow(75,45,150,45)};
+let W=0,X=t=>t;let H=304,SC=52;
+function paper(){if(all)return paper12();const ls=grp?GL[grp]:cus?picked:['V1','V6'],n=ls.length;H=[170,304,410][n-1]||24+119*n;SC=[52,52,46][n-1]||42;RW=ls.map((l,i)=>[l,LF(K,l),LF('normal',l),n<3?[72,220][i]:78+i*(n==3?128:119)]);
+$('ecg').style.height=H+'px';W=$('ecg').clientWidth;if(!W)return;$('ecg').setAttribute('viewBox',`0 0 ${W} ${H}`);const Z=D.dur;X=t=>38+t/Z*(W-46);
+let s='';for(let m=0,i=0;m<=Z;m+=40,i++)if(!(i%5)||Z<1000)s+=`<path d="M${X(m)} 0V${H}" stroke="#f3b9b4" stroke-width="${i%5?.6:1.4}"/>`;for(let y=5;y<H;y+=12)s+=`<path d="M38 ${y}H${W-8}" stroke="#f3b9b4" stroke-width="${(y-5)%60?.6:1.4}"/>`;
+const cmp=$('cmp').checked&&K!='normal'&&Z<1000,ln=(f,y,e=Z)=>{let d='';for(let t=0;t<=e;t+=Z<1000?1:2)d+=(t?'L':'M')+X(t).toFixed(1)+' '+(y-f(t)*SC).toFixed(1);return d};
+s+=RW.map(([n,f,nf,y])=>{const d=ln(f,y);return`<text x="6" y="${y+6}" style="font:700 17px Figtree,sans-serif" fill="#2a0913">${n}</text><path d="${d}" fill="none" stroke="#2a0913" stroke-opacity=".16" stroke-width="2"/>${cmp?`<path d="${ln(nf,y,800)}" fill="none" stroke="#0a7f9e" stroke-width="1.8" stroke-dasharray="5 4"/>`:''}<path class="tr" d="${d}" fill="none" stroke="#2a0913" stroke-width="2.6" stroke-linejoin="round"/><circle class="dot" data-y="${y}" r="5.5" fill="#d3203f"/>`}).join('')
++`<path id="cur" stroke="#d3203f" stroke-width="1.5"/>`;
+s=(D.pr||[]).map(([a,b,l])=>RW.map(r=>r[3]).map(y=>`<rect x="${X(a)}" y="${y-13}" width="${X(b)-X(a)}" height="26" fill="#f0566b" fill-opacity=".28"/>`).join('')+`<text x="${(X(a)+X(b))/2}" y="${Z>1000?34:50}" text-anchor="middle" style="font:700 13px Figtree,sans-serif" fill="#a3122f">${l}</text>`).join('')+(D.dr?`<text x="${X(D.dr+130)}" y="34" text-anchor="middle" style="font:700 13px Figtree,sans-serif" fill="#a3122f">Dropped</text><text x="44" y="16" style="font:600 13px Figtree,sans-serif" fill="#a3122f">PR interval, ms</text>`:'')+s;
+if(cus)s=RW.map((r,i)=>{const a=i?(RW[i-1][3]+r[3])/2+8:0,b=i<RW.length-1?(r[3]+RW[i+1][3])/2+8:H;return`<rect x="0" y="${a}" width="${W}" height="${b-a}" fill="${TC[LI[r[0]][0]]}"/>`}).join('')+s;
+s=`<clipPath id="ck"><rect id="cr" width="0" height="${H}"/></clipPath>`+s;$('ecg').innerHTML=s;document.querySelectorAll('.tr').forEach(e=>e.setAttribute('clip-path','url(#ck)'));draw()}
+
+const H2=440,RH=100,CW=()=>(W-4)/4,PG=()=>D.dur>1500?D.dur/2:D.dur,path=(f,a,b,x,y,k)=>{let d='';for(let t=a,n=Math.max(1.5,(b-a)/420);t<=b;t+=n)d+=(d?'L':'M')+x(t).toFixed(1)+' '+(y-f(t)*k).toFixed(1);return d};
+const XC=(c,t)=>c*CW()+5+t/PG()*(CW()-8),XB=t=>38+t/D.dur*(W-46),dash='fill="none" stroke="#0a7f9e" stroke-width="1.3" stroke-dasharray="4 3"';
+function paper12(){$('ecg').style.height='';W=$('ecg').clientWidth;if(!W)return;$('ecg').setAttribute('viewBox',`0 0 ${W} ${H2}`);const w=PG(),t0=Math.floor(at(u).ms/w-1e-9)*w;pg=Math.max(0,t0);const cw=CW(),cmp=$('cmp').checked&&K!='normal'&&D.dur<1000;
+let s='<defs>'+[0,1,2,3].map(c=>`<clipPath id="c${c}"><rect class="cc" x="${c*cw}" y="0" width="0" height="300"/></clipPath>`).join('')+`<clipPath id="cb"><rect id="cbr" x="0" y="300" width="0" height="140"/></clipPath></defs>`;
+Object.keys(LI).forEach((l,i)=>{const c=i%4,r=i>>2,x=c*cw,y=r*RH,b=y+63,f=LF(K,l),d=path(f,pg,pg+w,t=>XC(c,t-pg),b,24);let gr='';for(let m=0;m<=w;m+=200)gr+=`M${XC(c,m)} ${y}v${RH-3}`;for(let q=15;q<RH;q+=12*2)gr+=`M${x} ${y+q}h${cw-3}`;
+s+=`<g class="cell" data-l="${l}" tabindex="0" role="button" aria-label="Lead ${l}${LI[l][0]?', '+LI[l][0].toLowerCase():''}"><rect class="fr" x="${x+1}" y="${y+1}" width="${cw-4}" height="${RH-4}" rx="5" fill="${TC[LI[l][0]]}" stroke="${l==sel?'#2a0913':'none'}" stroke-width="3"/><path d="${gr}" stroke="#a0525c" stroke-opacity=".2"/><path d="${d}" fill="none" stroke="#2a0913" stroke-opacity=".2" stroke-width="1.5"/>${cmp?`<path d="${path(LF('normal',l),0,Math.min(800,w),t=>XC(c,t),b,24)}" ${dash}/>`:''}<path d="${d}" clip-path="url(#c${c})" fill="none" stroke="#2a0913" stroke-width="2" stroke-linejoin="round"/><text x="${x+7}" y="${y+17}" fill="#2a0913" style="font:700 15px Figtree,sans-serif">${l}</text><text x="${x+cw-9}" y="${y+16}" text-anchor="end" fill="#2a0913" style="font:600 13px Figtree,sans-serif">${LI[l][0]}</text><circle class="d12" r="3.6" fill="#d3203f"/></g>`});
+const f=LF(K,sel),d=path(f,0,D.dur,XB,380,38);let gr='';for(let m=0;m<=D.dur;m+=D.dur<1000?40:200)gr+=`M${XB(m)} 306V${H2}`;for(let q=308;q<H2;q+=12)gr+=`M38 ${q}H${W-8}`;
+s+=`<path d="${gr}" stroke="#f3b9b4" stroke-width=".8"/><text x="4" y="385" fill="#2a0913" style="font:700 16px Figtree,sans-serif">${sel}</text><path d="${d}" fill="none" stroke="#2a0913" stroke-opacity=".2" stroke-width="2"/>${cmp?`<path d="${path(LF('normal',sel),0,800,XB,380,38)}" ${dash}/>`:''}<path d="${d}" clip-path="url(#cb)" fill="none" stroke="#2a0913" stroke-width="2.6" stroke-linejoin="round"/><path id="cur" stroke="#d3203f" stroke-width="1.5"/><circle id="db" r="5" fill="#d3203f"/>`;
+$('ecg').innerHTML=s;document.querySelectorAll('.cell').forEach(e=>{e.onclick=()=>choose(e.dataset.l);e.onkeydown=v=>{if(v.key=='Enter'||v.key==' '){v.preventDefault();v.stopPropagation();choose(e.dataset.l,1)}}});draw()}
+function draw12(ms){const w=PG(),q=Math.max(0,Math.min(D.dur/w-1,Math.floor(ms/w)))*w;if(q!=pg)return paper12();
+document.querySelectorAll('.cc').forEach((e,c)=>e.setAttribute('width',XC(c,ms-pg)-c*CW()));document.querySelectorAll('.d12').forEach((e,i)=>{e.setAttribute('cx',XC(i%4,ms-pg));e.setAttribute('cy',(i>>2)*RH+63-LF(K,Object.keys(LI)[i])(ms)*24)});
+$('cbr').setAttribute('width',XB(ms));set('cur',{d:`M${XB(ms)} 306V${H2}`});set('db',{cx:XB(ms),cy:380-LF(K,sel)(ms)*38})}
+function choose(l,f){sel=l;mark();paper12();if(f)document.querySelector(`.cell[data-l="${l}"]`).focus()}
+function mark(){const[t,a,n]=grp?[grp,null,'']:LI[sel],show=all||grp||cus,ts=cus?[...new Set(picked.map(l=>LI[l][0]))].filter(Boolean):t?[t]:[],SH={Septal:'M-30-30C0-44 20-42 48-28L62 128C35 148 5 148-32 130Z',Lateral:'M190-60L105-60C112 20 105 60 70 150L130 200L190 90Z',Inferior:'M-120 95L-100 120C-60 160-40 170-12 178L50 170L85 165L120 240L-20 250L-140 170Z'};
+$('li').hidden=!show;$('li').textContent=`${sel}${t?' · '+t.toLowerCase()+' lead':''}: ${n}.`+(t=='Anterior'?' The front wall is cut away in this drawing, so the dashed outline marks where it would be.':'');
+if(grp)$('li').textContent=GT[grp];if(cus)$('li').textContent=picked.map(l=>`${l}${LI[l][0]?' · '+LI[l][0].toLowerCase():''}: ${LI[l][2]}.`).join('\n')+pairNote();$('tr').innerHTML=!show?'':ts.map(t=>t=='Anterior'?`<path d="${LV}" fill="${TC[t]}" fill-opacity=".22" stroke="${TC[t]}" stroke-width="5" stroke-dasharray="3 11"/>`:`<path clip-path="url(#cw)" d="${SH[t]}" fill="${TC[t]}" fill-opacity="${D.inj?0:.34}" stroke="${TC[t]}" stroke-width="7" stroke-dasharray="2 10"/>`).join('');
+
+const chest=Object.keys(EP),ls=grp?GL[grp]:cus?picked:!all?['V1','V6']:a!=null?[sel]:chest;
+$('el').innerHTML=ls.map(l=>{if(EP[l]){const[x,y,r,tx,ty]=EP[l],on=!all||l==sel;return`<g opacity="${on?1:.5}">${elec(x,y,r)}<text x="${tx}" y="${ty}" style="font-size:22px${all&&on?';fill:#ffd544':''}">${l}</text></g>`}return eye(l,ls)}).join('')}
+function pairNote(){if(picked.length!=2)return'';const[a,b]=picked.map(l=>LI[l][1]);if(a==null||b==null)return'';let d=Math.abs(a-b);d=Math.min(d,360-d);return`\n${picked[0]} and ${picked[1]} look from directions ${d}° apart, `+(d>=150?'nearly opposite, so their traces are close to mirror images of each other.':d<=30?'almost the same, so their traces look alike.':d==90?'at right angles, so one can be large while the other is small.':'so they share some of the signal but not all of it.')}
+// chest electrodes: x, y, rotation, label x, label y (schematic, spread round the heart in order)
+const EP={V1:[-128,192,45,-163,232],V2:[-62,236,24,-72,279],V3:[16,258,8,16,299],V4:[98,250,-10,106,292],V5:[186,178,-42,216,214],V6:[232,82,-62,246,136]};
+// limb leads have no electrode beside the heart, so an arrow shows the direction each one looks from
+function eye(l,ls){const mx=l=='aVF'&&ls.includes('V3')?42:l=='III'&&(ls.includes('V1')||ls.includes('V2'))?-62:0,my=l=='III'&&mx?-62:0;const a=LI[l][1],h=a*Math.PI/180,c=Math.cos(h),z=Math.sin(h),k=a==0||a==-30?232:252,e=a==-150?[-246,-238]:[15+k*c+mx,-5+k*z+my],m=[e[0]-42*c,e[1]-42*z],b=Math.atan2(-z,-c),v=q=>`${m[0]-15*Math.cos(b+q)} ${m[1]-15*Math.sin(b+q)}`;
+return`<path d="M${e}L${m}M${v(.6)}L${m}L${v(-.6)}" fill="none" stroke="${TC[LI[l][0]]}" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><text x="${e[0]+({60:26,120:-28,90:34,"-150":10}[a]||0)}" y="${e[1]+(a==0?30:a<0?-14:0)}" style="font-size:22px;fill:${TC[LI[l][0]]}">${l}</text>`}
+function view(v){all=v=='all';cus=v=='pick';$('pk').hidden=!cus;chips();grp=GL[v]?v:'';document.querySelectorAll('.view button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v==v));document.querySelector('.sim').classList.toggle('all',all);
+document.querySelector('.paper').style.background=grp?TC[grp]:'';[...document.querySelector('.leads').children].forEach((e,i)=>e.style.display=!(grp||cus)||(cus?picked:GL[grp]).includes(i<2?'V1':'V6')?'':'none');mark();paper()}
+function chips(){document.querySelector('#pk div').innerHTML=Object.keys(LI).map(l=>`<button data-l="${l}" aria-pressed="${picked.includes(l)}" style="background:${TC[LI[l][0]]}" ${picked.length>5&&!picked.includes(l)?'disabled':''}>${l}</button>`).join('');
+document.querySelectorAll('#pk button').forEach(b=>b.onclick=()=>{const l=b.dataset.l;if(picked.includes(l)){if(picked.length>1)picked=picked.filter(x=>x!=l)}else picked=[...picked,l];try{localStorage.setItem('leads',JSON.stringify(picked))}catch(e){}view('pick');document.querySelector(`#pk [data-l="${l}"]`).focus()})}
+document.querySelectorAll('.view button').forEach(b=>b.onclick=()=>view(b.dataset.v));
+let u=0,on=!matchMedia('(prefers-reduced-motion:reduce)').matches,last=0,shown=-1;
+const set=(i,o)=>{for(const k in o)$(i).setAttribute(k,o[k])};
+function draw(){const{i,p,ms}=at(u),seg=(a,b)=>cl((ms-a)/(b-a));
+const A0=[...D.at].reverse().find(o=>ms>=o),ta=A0==null?-1:ms-A0,sg=(a,b)=>cl((ta-a)/(b-a));
+const B=[...D.b].reverse().find(b=>ms>=b.s)||{s:1e9,re:[1e9,2e9]},on2=B.s<1e9,end=B.re[0],fade=1-seg(end-80,end),ad=D.avd&&A0!=null?D.avd[D.at.indexOf(A0)]:0,aEnd=D.avs?300:ad==null?290:180+ad;
+set('sa',{fill:ta>=0&&ta<110?'#7be6ff':'#4a3b38',stroke:'#fff',"stroke-width":ta>=0&&ta<20?3+5*Math.sin(ta/20*Math.PI):1.5});
+const avOn=D.fib||D.flu?on2&&ms<B.s+50:ta>75&&ta<aEnd+20;
+set('av',{fill:avOn?'#7be6ff':'#4a3b38',stroke:'#fff','stroke-width':ta>110&&ta<aEnd-30?3+2.5*Math.sin(ta/9)**2:1.5});
+set('wa',{r:330*sg(12,110),opacity:ta<0?0:.72*(1-sg(aEnd,aEnd+70))});
+[...$('fb').children].forEach((e,k)=>{const w=ms/2400*Math.PI*2,l=k%2?1:-1;e.setAttribute('opacity',D.fib?.4+.3*Math.sin(w*(9+k)+k*2):0);e.setAttribute('cx',l*82+48*Math.sin(w*(3+k%3)+k*1.7));e.setAttribute('cy',-142+48*Math.cos(w*(4+k%2)+k*2.3));e.setAttribute('r',30+14*Math.sin(w*(7+k)+k))});
+const lp=(ms/200)%1,fo=D.flu?1:0;set('flc',{opacity:fo,'stroke-dasharray':'.38 .62','stroke-dashoffset':-(lp-.38)});
+{const th=-lp*TAU,x=-84+60*Math.cos(th),y=-135+46*Math.sin(th),a=Math.atan2(-46*Math.cos(th),60*Math.sin(th)),h=k=>`${x-17*Math.cos(a+k)} ${y-17*Math.sin(a+k)}`;set('flh',{opacity:fo,d:`M${h(.6)}L${x} ${y}L${h(-.6)}`})}
+set('fla',{r:190*Math.min(1,lp*1.3),opacity:fo*.6*(1-lp)});
+VB.forEach(([x,y],k)=>{const n=10+k%5,c=(ms/2400*n+k*.37)%1,m=ms/2400*TAU,X0=x+14*Math.sin(m*(2+k%3)+k),Y0=y+14*Math.cos(m*(3+k%2)+k),e=$('vb').children;[0,1].forEach(j=>{const z=e[2*k+j];z.setAttribute('cx',X0);z.setAttribute('cy',Y0);z.setAttribute('r',12+(j?62:52)*c);z.setAttribute('opacity',D.vfib?(j?1:.85)*(1-c*c):0)})});
+$('xt').style.opacity=!D.xw||(ms>D.xw[0]&&ms<D.xw[1])?1:0;
+lit.forEach((e,k)=>{let q=0,o=0;if(k<3){q=sg(2,k?75:70);o=1-sg(aEnd,aEnd+50)}else if(B.h!=null&&(k==3||(k%2?B.L:B.R))){const d=B.h-146;q=k==3?seg(146+d,156+d):k<6?seg(156+d,168+d):seg(168+d,180+d);o=fade}
+else if(B.h!=null&&k<6){q=.25*seg(B.h+10,B.h+14);o=fade}
+e.setAttribute('stroke-dasharray',`${q} 2`);e.setAttribute('opacity',q?o:0)});
+fr.forEach((f,k)=>f[2].setAttribute('opacity',B.h!=null&&(k<12?B.R:B.L)&&ms>f[1]+B.h-146?fade:0));
+set('kt',{stroke:D.kent?(ms>85&&ms<310?'#7be6ff':'#4a3b38'):'none'});
+const w=x=>x?ez(seg(x[0],x[1])):0,sp=B.sp;
+set('ws',{'stroke-width':sp&&sp[0]=='L'&&ms>sp[1]?6+84*seg(sp[1],sp[2]):0});set('wsr',{'stroke-width':sp&&sp[0]=='R'&&ms>sp[1]?6+90*seg(sp[1],sp[2]):0});
+set('wr',{'stroke-width':150*w(B.rv)});set('wl',{'stroke-width':150*w(B.lv)});
+const f=B.foc;set('wf',f?{cx:f[0],cy:f[1],r:f[4]*seg(f[2],f[3])}:{r:0});
+const q=B.drop?0:seg(B.re[0],B.re[1]),gone=seg(B.re[1]+10,B.re[1]+90);set('gw',{opacity:on2&&q<1?1:0});
+const c=B.rc;set('ro',{'stroke-width':c?0:170*q});set('rs',{'stroke-dashoffset':1-cl((q-.35)/.6),opacity:!c&&q>.36?1:0});set('rf',c?{cx:c[0],cy:c[1],r:360*q}:{r:0});set('gr',{opacity:1-gone});
+{const dd=D.inj==3?'M-110 125L-60 172L-12 178L50 170L74 186L40 242L-40 228Z':D.inj==2?'M-30 0C0-14 20-12 48 2L62 118C35 138 5 138-32 120Z':'M175-10C120 0 112 60 92 105C110 150 150 140 190 90Z',on=D.inj&&D.inj<4,w=on?[0,.16,.6,2,2,2][stage]+(eq&&stage==1?.2:0):0,col=stage==5?'#a98f86':'#0d070c';set('inj',{display:on?'inline':'none',d:dd});set('cip',{d:dd});set('inb',{d:dd,opacity:on?.85:0});set('nec',{'stroke-width':96*w,stroke:col});set('ner',{'stroke-width':D.inj==3?40*w:0,stroke:col})}
+const ak=AR[stp(S[i])[7]];set('ar',{opacity:ak?Math.min(1,p*6,(1-p)*8):0});$('ar').innerHTML=ak?`<path d="${ak}" stroke="#2a0913" stroke-width="14"/><path d="${ak}"/>`:'';
+if(W&&all){if($('cbr'))draw12(ms)}else if(W&&$('cr')){$('cr').setAttribute('width',X(ms));set('cur',{d:`M${X(ms)} 0V${H}`});document.querySelectorAll('.dot').forEach((e,k)=>{e.setAttribute('cx',X(ms));e.setAttribute('cy',e.dataset.y-RW[k][1](ms)*SC)})}
+$('scrub').value=u/T*1000;$('clock').textContent=Math.round(ms)+' ms';$('play').textContent=on?'Pause':'Play';
+if(i!=shown){shown=i;const z=stp(S[i]);$('t').textContent=z[0];$('d').textContent=z[4];$('a').textContent=z[5];$('b').textContent=z[6];document.querySelector('.leads').style.display=z[5]?'':'none';[...$('steps').children].forEach((b,k)=>b.setAttribute('aria-current',k==i))}}
+const go=i=>{u=S[(i+S.length)%S.length].u+.001;draw()};
+function nav(){$('steps').innerHTML=S.map(s=>`<button>${stp(s)[0]}</button>`).join('');[...$('steps').children].forEach((b,i)=>b.onclick=()=>{go(i);on=true;draw()})}
+function stgs(){document.querySelectorAll('#stg button').forEach((b,i)=>b.setAttribute('aria-pressed',i==stage));$('sgt').textContent=SG[stage][2];$('eql').style.display=stage==1?'':'none';$('tb').innerHTML=TB.map((r,i)=>`<tr class="${i==stage?'now':''}">${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('');
+document.querySelectorAll('.ij').forEach(e=>{e.setAttribute('fill',['#857a86','#6b606c','#3d343d','#0d070c','#0d070c','#a98f86'][stage])});document.querySelectorAll('.iw').forEach(e=>e.textContent=stage==5?'Scarred':'Injured')}
+document.querySelector('#stg div[role]').innerHTML=SG.map(x=>`<button>${x[0]}<small>${x[1]}</small></button>`).join('');
+document.querySelectorAll('#stg button').forEach((b,i)=>b.onclick=()=>{stage=i;stgs();nav();shown=-1;paper();draw()});
+$('eq').onchange=e=>{eq=e.target.checked;nav();shown=-1;paper();draw()};
+function pick(k,h){K=k;D=CO[k];S=D.S;T=0;S.forEach(s=>{s.u=T;T+=s[3]});shown=-1;u=on?0:S[Math.min(5,S.length-1)].u+1.5;
+$('cn').textContent=D.n+'. ';$('cs').textContent=D.sum;$('vid').hidden=$('stg').hidden=!D.inj;stgs();$('cmpl').style.visibility=k!='normal'&&D.dur<1000?'':'hidden';
+document.querySelectorAll('#conds button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k==k));$('csel').value=k;
+nav();
+const x=D.x,a=x&&R(x[0],x[1]),kt=R(-156,-70);$('xt').innerHTML=(x?`<circle cx="${a[0]}" cy="${a[1]}" r="17" fill="#fff" stroke="#d3203f" stroke-width="4"/><path d="M${a[0]-7} ${a[1]-7}l14 14m0-14l-14 14" stroke="#d3203f" stroke-width="5" stroke-linecap="round"/>`:'')
++(D.kent?`<text x="${kt[0]-14}" y="${kt[1]-4}" style="text-anchor:end">Extra</text><text x="${kt[0]-14}" y="${kt[1]+15}" style="text-anchor:end">pathway</text>`:'')+(D.inj==2?`<path d="M${R(8,95)}L-122 124" stroke="#fff" stroke-width="1.5"/><text x="-126" y="130" style="text-anchor:end"><tspan class="iw">Injured</tspan> septum</text>`:D.inj==3?`<path d="M${R(-20,200)}L-122 124" stroke="#fff" stroke-width="1.5"/><text x="-126" y="122" style="text-anchor:end" class="iw">Injured</text><text x="-126" y="141" style="text-anchor:end">underside</text>`:D.inj==4?`<g transform="rotate(${an})"><path class="ij" d="${LV}" fill="#33112b" fill-opacity=".72" stroke="#f7c9dd" stroke-width="3" stroke-dasharray="2 8"/></g><path d="M${R(95,-20)}L184 -58" stroke="#fff" stroke-width="1.5"/><text x="228" y="-62" class="iw">Injured</text><text x="228" y="-43">front wall</text>`:D.inj?`<text x="205" y="-62" style="text-anchor:start" class="iw">Injured</text><text x="205" y="-43" style="text-anchor:start">muscle</text>`:'');
+stgs();mark();if(h)location.hash=k;if(D.vw&&!all&&!cus&&grp!=D.vw)view(D.vw);else paper();draw()}
+$('conds').innerHTML=GR.map(([h,o])=>`<div><span>${h}</span>${Object.keys(o).map(k=>`<button data-k="${k}" aria-label="${CO[k].n}" title="${CO[k].n}">${o[k]}</button>`).join('')}</div>`).join('');
+$('csel').innerHTML=GR.map(([h,o])=>`<optgroup label="${h}">${Object.keys(o).map(k=>`<option value="${k}">${CO[k].n}</option>`).join('')}</optgroup>`).join('');
+document.querySelectorAll('#conds button').forEach(b=>b.onclick=()=>pick(b.dataset.k,1));$('csel').onchange=e=>pick(e.target.value,1);
+const byHash=()=>{const k=location.hash.slice(1);if(CO[k]&&k!=K)pick(k)};addEventListener('hashchange',byHash);$('cmp').onchange=paper;
+$('play').onclick=()=>{on=!on;draw()};$('prev').onclick=()=>go(at(u).i-1);$('next').onclick=()=>go(at(u).i+1);
+$('scrub').oninput=e=>{on=false;u=Math.min(T-.001,e.target.value/1000*T);draw()};$('names').onchange=e=>$('nm').style.display=e.target.checked?'':'none';
+addEventListener('keydown',e=>{if(/INPUT|SELECT|BUTTON/.test(e.target.tagName))return;if(e.key==' '){e.preventDefault();$('play').click()}if(e.key=='ArrowRight')$('next').click();if(e.key=='ArrowLeft')$('prev').click()});
+$('rules').innerHTML=[['Depolarisation towards',1,1],['Depolarisation away',1,0],['Repolarisation towards',0,1],['Repolarisation away',0,0]].map(([n,d,to])=>{const c=d?'#3fd2f7':'#ffd544',up=d==to;return`<div><svg viewBox="0 0 230 90" aria-hidden="true"><path d="${to?'M10 45H72M54 27L72 45L54 63':'M72 45H10M28 27L10 45L28 63'}" fill="none" stroke="${c}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><rect x="92" y="20" width="12" height="50" rx="4" fill="#d9dde2"/><rect x="104" y="39" width="12" height="12" fill="#8d96a1"/><path d="M116 45H160L171 ${up?8:82}L182 45H225" fill="none" stroke="#fff1ec" stroke-width="4" stroke-linejoin="round"/></svg><h3 style="font-size:17px">${n}: ${up?'up':'down'}</h3></div>`}).join('');
+const ro=new ResizeObserver(paper);ro.observe($('ecg'));
+pick(CO[location.hash.slice(1)]?location.hash.slice(1):'normal');mark();/*T*/
+requestAnimationFrame(function f(n){const dt=Math.min(.1,(n-last)/1000);last=n;if(on){u=(u+dt*$('speed').value)%T;draw()}requestAnimationFrame(f)});draw();
+}</script></body></html>
